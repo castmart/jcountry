@@ -6,6 +6,12 @@
  * User Manual available at https://docs.gradle.org/7.6.1/userguide/building_java_projects.html
  * This project uses @Incubating APIs which are subject to change.
  */
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.util.Base64
+
 group = "io.github.castmart"
 version = "${System.getenv("JCOUNTRY_VERSION")}"
 
@@ -27,9 +33,14 @@ dependencies {
 
     // This dependency is used internally, and not exposed to consumers on their own compile classpath.
     // implementation("com.google.guava:guava:31.1-jre")
-    implementation("org.json:json:20231013")
+    implementation("org.json:json:20261213")
 
     testImplementation("org.junit.jupiter:junit-jupiter-engine:5.10.2")
+}
+
+// Keep the published bytecode on Java 11, whatever JDK runs the build.
+tasks.withType<JavaCompile> {
+    options.release.set(11)
 }
 
 tasks.withType<Test> {
@@ -44,6 +55,8 @@ tasks.withType<Test> {
 // Publish and signature configuration. //
 //////////////////////////////////////////
 
+val centralStagingApi = "https://ossrh-staging-api.central.sonatype.com"
+
 java {
     withJavadocJar()
     withSourcesJar()
@@ -53,11 +66,14 @@ afterEvaluate {
     publishing {
         publications {
             create<MavenPublication>("jcountry") {
-                signing {
-                    val signingKey: String = "${System.getenv("GPG_SIGNING_KEY")}"
-                    val signingPassword: String = "${System.getenv("GPG_SIGNING_KEY_PASSWORD")}"
-                    useInMemoryPgpKeys(signingKey, signingPassword)
-                    sign(publishing.publications["jcountry"])
+                // Without a key the artifacts stay unsigned, which is enough for publishToMavenLocal.
+                // checkCentralCredentials stops an unsigned upload to Maven Central.
+                val signingKey = System.getenv("GPG_SIGNING_KEY")
+                if (!signingKey.isNullOrBlank()) {
+                    signing {
+                        useInMemoryPgpKeys(signingKey, System.getenv("GPG_SIGNING_KEY_PASSWORD"))
+                        sign(publishing.publications["jcountry"])
+                    }
                 }
                 artifactId = "jcountry"
                 from(components["java"])
@@ -89,14 +105,53 @@ afterEvaluate {
 
         repositories {
             maven {
-//                url = uri(layout.buildDirectory.dir("repo"))
-                name = "OSSRH"
-                url = uri("https://s01.oss.sonatype.org/service/local/staging/deploy/maven2/")
+                name = "Central"
+                url = uri("$centralStagingApi/service/local/staging/deploy/maven2/")
                 credentials {
-                    username = "${System.getenv("OSSRH_USER")}"
-                    password = "${System.getenv("OSSRH_PASS")}"
+                    username = System.getenv("CENTRAL_TOKEN_USER")
+                    password = System.getenv("CENTRAL_TOKEN_PASS")
                 }
             }
         }
+    }
+}
+
+val checkCentralCredentials = tasks.register("checkCentralCredentials") {
+    description = "Fails early when a value needed to publish to Maven Central is missing."
+    doLast {
+        val missing = listOf(
+            "JCOUNTRY_VERSION", "CENTRAL_TOKEN_USER", "CENTRAL_TOKEN_PASS",
+            "GPG_SIGNING_KEY", "GPG_SIGNING_KEY_PASSWORD"
+        ).filter { System.getenv(it).isNullOrBlank() }
+        if (missing.isNotEmpty()) {
+            throw GradleException("Missing environment variables: ${missing.joinToString()}")
+        }
+    }
+}
+
+tasks.withType<PublishToMavenRepository>().configureEach {
+    dependsOn(checkCentralCredentials)
+}
+
+// The staging API does not show a maven-publish upload in the Portal until this call is made,
+// and it must come from the same IP address as the upload.
+tasks.register("publishToCentralPortal") {
+    group = "publishing"
+    description = "Uploads the signed artifacts to the Central Portal, where the release is confirmed by hand."
+    dependsOn("publishJcountryPublicationToCentralRepository")
+    val namespace = project.group.toString()
+    doLast {
+        val token = "${System.getenv("CENTRAL_TOKEN_USER")}:${System.getenv("CENTRAL_TOKEN_PASS")}"
+        val request = HttpRequest.newBuilder(
+            URI("$centralStagingApi/manual/upload/defaultRepository/$namespace?publishing_type=user_managed")
+        )
+            .header("Authorization", "Bearer " + Base64.getEncoder().encodeToString(token.toByteArray()))
+            .POST(HttpRequest.BodyPublishers.noBody())
+            .build()
+        val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+        if (response.statusCode() !in 200..299) {
+            throw GradleException("Central Portal answered ${response.statusCode()}: ${response.body()}")
+        }
+        println("Uploaded. Review and publish it at https://central.sonatype.com/publishing/deployments")
     }
 }

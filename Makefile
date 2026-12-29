@@ -1,4 +1,4 @@
-version := "0.0.2"
+version := 0.0.3
 
 target_data_directory := lib/src/main/resources/
 target_po_directory := lib/src/main/resources/iso_3166/
@@ -35,14 +35,11 @@ get-latest-iso-files: clone-iso-codes transpile-translations delete-po-and-mo
 generate-artifacts:
 	JCOUNTRY_VERSION=${version} ./gradlew build
 
-.PHONY: generate-pom
-publish-to-ossrh:
-	OSSRH_USER=${OSSRH_USER} \
-	OSSRH_PASS=${OSSRH_PASS} \
-	GPG_SIGNING_KEY_PASSWORD=${GPG_SIGNING_KEY_PASSWORD} \
-	GPG_SIGNING_KEY=${GPG_SIGNING_KEY} \
-	JCOUNTRY_VERSION=${version} \
-	./gradlew publish
+# Needs CENTRAL_TOKEN_USER, CENTRAL_TOKEN_PASS, GPG_SIGNING_KEY and GPG_SIGNING_KEY_PASSWORD
+# exported in the environment. They are not written here so that make does not print them.
+.PHONY: publish-to-central
+publish-to-central:
+	JCOUNTRY_VERSION=${version} ./gradlew publishToCentralPortal
 
 .PHONY: test
 test:
