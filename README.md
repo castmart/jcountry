@@ -16,16 +16,16 @@ For the status of the translations, please check the [iso codes](https://github.
 <dependency>
     <groupId>io.github.castmart</groupId>
     <artifactId>jcountry</artifactId>
-    <version>0.0.2</version>
+    <version>0.0.3</version>
 </dependency>
 ```
 ```kotlin
 // Gradle Kotlin
-implementation("io.github.castmart:jcountry:0.0.2")
+implementation("io.github.castmart:jcountry:0.0.3")
 ```
 ```java
 // Gradle short
-implementation 'io.github.castmart:jcountry:0.0.2'
+implementation 'io.github.castmart:jcountry:0.0.3'
 ```
 ## How to use it?
 ```java
