@@ -3,7 +3,7 @@
  *
  * This generated file contains a sample Java library project to get you started.
  * For more details take a look at the 'Building Java & JVM projects' chapter in the Gradle
- * User Manual available at https://docs.gradle.org/7.6.1/userguide/building_java_projects.html
+ * User Manual available at https://docs.gradle.org/9.9.4/userguide/building_java_projects.html
  * This project uses @Incubating APIs which are subject to change.
  */
 import java.net.URI
@@ -35,7 +35,9 @@ dependencies {
     // implementation("com.google.guava:guava:31.1-jre")
     implementation("org.json:json:20261213")
 
-    testImplementation("org.junit.jupiter:junit-jupiter-engine:5.10.2")
+    // JUnit 6 needs Java 17, so stay on 5.x while the tests also run on Java 11.
+    testImplementation("org.junit.jupiter:junit-jupiter:5.14.5")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 // Keep the published bytecode on Java 11, whatever JDK runs the build.
@@ -45,6 +47,15 @@ tasks.withType<JavaCompile> {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // -PtestJdk=25 runs the tests on that JVM. The published bytecode does not change.
+    providers.gradleProperty("testJdk").orNull?.let { jdk ->
+        javaLauncher.set(javaToolchains.launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(jdk))
+        })
+    }
+    doFirst {
+        logger.lifecycle("Running tests on Java ${javaLauncher.get().metadata.javaRuntimeVersion}")
+    }
     testLogging {
         events("PASSED", "FAILED", "SKIPPED")
         showStandardStreams = true

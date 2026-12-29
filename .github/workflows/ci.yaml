@@ -4,6 +4,10 @@ on: [push]
 jobs:
   Run-Library-Tests:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [11, 17, 21, 25]
     steps:
       - run: echo "🎉 The job was automatically triggered by a ${{ github.event_name }} event."
       - run: echo "🐧 This job is now running on a ${{ runner.os }} server hosted by GitHub!"
@@ -13,10 +17,13 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          # The last version is the default one, which runs Gradle.
+          java-version: |
+            ${{ matrix.java }}
+            17
       - run: echo "💡 The ${{ github.repository }} repository has been cloned to the runner."
       - run: echo "🖥️ The workflow is now ready to test your code on the runner."
       - name: Execute tests
         run: |
-          make test
+          ./gradlew test -PtestJdk=${{ matrix.java }}
       - run: echo "🍏 This job's status is ${{ job.status }}."
