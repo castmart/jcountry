@@ -29,21 +29,21 @@ implementation 'io.github.castmart:jcountry:0.0.3'
 ```
 ## How to use it?
 ```java
-    JCountry jcountry = new JCountry();
+    JCountry jcountry = JCountry.newInstance();
     CountryDB countryDB = jcountry.getCountriesDB();
     // Get the countries DB hash maps <String, Country>
     var dbByAlpha2 = countryDB.getCountriesMapByAlpha2();
     var dbByAlpha3 = countryDB.getCountriesMapByAlpha3();
     var dbByName = countryDB.getCountriesMapByName();
     
-    // Get Translations by language based locale 
+    // Get Translations by language based on locale 
     Optional<ResourceBundle> bundle = countryDB.getCountriesTranslations(Locale.GERMAN);
     
     // MX -> Mexiko
     var translatedCountryName = bundle.get().getString(dbByAlpha2.get("MX").getName());
 
     // Languages DB
-    LanguageDB languageDB = new LanguageDBImpl(true);
+    LanguageDB languageDB = jcountry.getLanguageDB();
     var dbByAlpha2 = languageDB.getLanguagesMapByAlpha2();
 
     // Get Translations by language based locale 
