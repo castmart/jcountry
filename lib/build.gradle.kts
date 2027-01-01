@@ -35,7 +35,7 @@ dependencies {
     // implementation("com.google.guava:guava:31.1-jre")
     implementation("org.json:json:20261213")
 
-    testImplementation("org.junit.jupiter:junit-jupiter-engine:5.10.2")
+    testImplementation("org.junit.jupiter:junit-jupiter-engine:5.11.4")
 }
 
 // Keep the published bytecode on Java 11, whatever JDK runs the build.
